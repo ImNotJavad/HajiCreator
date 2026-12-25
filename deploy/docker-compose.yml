@@ -1,0 +1,159 @@
+# HajiCreator Production Stack (Nginx + Rust Engine + Laravel Web + MySQL 8.4 / optional PostgreSQL 16)
+#
+# Quick start:
+#   1. cp hajibot/.env.production.example hajibot/.env
+#   2. Edit hajibot/.env (set APP_KEY, DB_PASSWORD, MYSQL_ROOT_PASSWORD, HAJIBOT_BOT_TOKEN,
+#      HAJIBOT_INSTALL_KEY, ENGINE_INTERNAL_SECRET, APP_URL)
+#   3. docker compose --env-file hajibot/.env -f deploy/docker-compose.yml up -d --build
+#
+# Optional PostgreSQL 16 stack (disables MySQL cleanly, no MYSQL_ROOT_PASSWORD needed):
+#   Set DB_CONNECTION=pgsql, DB_HOST=postgres, DB_PORT=5432 in hajibot/.env and run:
+#   docker compose --env-file hajibot/.env -f deploy/docker-compose.yml -f deploy/docker-compose.postgres.yml up -d --build
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+    volumes:
+      - web_public:/var/www/html/public:ro
+      - shared_storage:/var/www/html/storage/app:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      haji-engine:
+        condition: service_healthy
+      haji-web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  haji-engine:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.engine
+    restart: unless-stopped
+    env_file:
+      - ../hajibot/.env
+    environment:
+      ENGINE_BIND: 0.0.0.0:8088
+      DB_CONNECTION: ${DB_CONNECTION:-mysql}
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      HAJIBOT_STORAGE_ROOT: /var/www/html/storage/app
+      RUST_LOG: ${RUST_LOG:-info,sqlx=warn}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    volumes:
+      - shared_storage:/var/www/html/storage/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: false
+      postgres:
+        condition: service_healthy
+        required: false
+      haji-web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8088/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  haji-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    env_file:
+      - ../hajibot/.env
+    environment:
+      DB_CONNECTION: ${DB_CONNECTION:-mysql}
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      HAJIBOT_ENGINE_URL: http://haji-engine:8088
+    volumes:
+      - web_public:/var/www/html/public
+      - shared_storage:/var/www/html/storage/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: false
+      postgres:
+        condition: service_healthy
+        required: false
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-hajibot}
+      MYSQL_USER: ${DB_USERNAME:-haji}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in hajibot/.env}
+      # Falls back to DB_PASSWORD if unset so `--profile postgres` does not require MYSQL_ROOT_PASSWORD
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD in hajibot/.env}}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-hajibot}
+      POSTGRES_USER: ${DB_USERNAME:-haji}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in hajibot/.env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # Optional Laravel backup scheduler (bot timers run natively inside haji-engine).
+  # Enable with `--profile backup` when HAJIBOT_BACKUP_ENABLED=true.
+  haji-scheduler:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    profiles: ["backup"]
+    restart: unless-stopped
+    env_file:
+      - ../hajibot/.env
+    environment:
+      HAJIBOT_AUTO_MIGRATE: "false"
+      DB_CONNECTION: ${DB_CONNECTION:-mysql}
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      HAJIBOT_ENGINE_URL: http://haji-engine:8088
+    volumes:
+      - shared_storage:/var/www/html/storage/app
+    depends_on:
+      haji-web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains((string)@file_get_contents('/proc/1/cmdline'), 'schedule:work') ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    command: ["php", "artisan", "schedule:work"]
+
+volumes:
+  mysql_data:
+  postgres_data:
+  shared_storage:
+  web_public:

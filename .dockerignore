@@ -1,0 +1,39 @@
+# Git & IDE
+.git
+.gitignore
+.gitattributes
+.github
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Rust build artifacts (multi-GB)
+engine/target
+
+# Secrets & local databases (CRITICAL: never bake into container images)
+**/.env
+**/.env.*
+!hajibot/.env.example
+!hajibot/.env.production.example
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+
+# Laravel local vendor, node_modules, logs & runtime caches
+hajibot/vendor
+hajibot/node_modules
+hajibot/public/build
+hajibot/public/hot
+hajibot/public/storage
+hajibot/storage/logs/*.log
+hajibot/storage/framework/cache/data/*
+hajibot/storage/framework/sessions/*
+hajibot/storage/framework/views/*.php
+hajibot/storage/app/private/*
+hajibot/storage/app/public/*
+hajibot/storage/app/backups/*
+hajibot/bootstrap/cache/*.php
+hajibot/tests

@@ -1,0 +1,42 @@
+# Example Caddyfile for automatic HTTPS in front of HajiCreator
+# Replace bot.example.com with your real domain (DNS A/AAAA pointing to this server).
+#
+# Usage:
+#   caddy run --config deploy/Caddyfile.example
+
+bot.example.com {
+    encode zstd gzip
+
+    header {
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+        -X-Powered-By
+    }
+
+    # Block external access to internal Rust bridge and hidden dotfiles
+    @blocked {
+        path /internal/* /.env* /.git*
+    }
+    respond @blocked 403
+
+    # Hot-path Telegram Webhooks & Engine Health -> Rust HajiEngine
+    @rust_paths {
+        path /bot/webhook /bot/webhook/* /health /health/live
+    }
+    handle @rust_paths {
+        reverse_proxy 127.0.0.1:8088 {
+            transport http {
+                read_timeout 30s
+                dial_timeout 5s
+            }
+        }
+    }
+
+    # Laravel Web Panel, Studio, Marketplace & Admin UI -> Nginx or PHP-FPM
+    handle {
+        reverse_proxy 127.0.0.1:8080
+    }
+}

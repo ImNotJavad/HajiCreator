@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust Engine (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Run unit & integration tests
+        run: cargo test --workspace --locked
+
+  laravel-sqlite:
+    name: Laravel Panel (Pint & PHPUnit / SQLite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hajibot
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, zip, bcmath
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+      - name: Check PHP code style (Pint)
+        run: ./vendor/bin/pint --test
+      - name: Run PHPUnit test suite (SQLite clean checkout)
+        run: ./vendor/bin/phpunit
+
+  laravel-mysql:
+    name: Laravel Panel (PHPUnit / MySQL 8.4)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: haji_root_ci_password
+          MYSQL_DATABASE: hajibot_test
+          MYSQL_USER: haji
+          MYSQL_PASSWORD: haji_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u haji -phaji_ci_password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: hajibot
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, pdo_sqlite, sqlite3, mbstring, gd, zip, bcmath
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+      - name: Run migrations & PHPUnit on MySQL 8.4
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: hajibot_test
+          DB_USERNAME: haji
+          DB_PASSWORD: haji_ci_password
+        run: |
+          php artisan migrate --force --no-interaction
+          ./vendor/bin/phpunit
+
+  laravel-postgres:
+    name: Laravel Panel (PHPUnit / PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: hajibot_test
+          POSTGRES_USER: haji
+          POSTGRES_PASSWORD: haji_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U haji -d hajibot_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    defaults:
+      run:
+        working-directory: hajibot
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, pdo_sqlite, sqlite3, mbstring, gd, zip, bcmath
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+      - name: Run migrations & PHPUnit on PostgreSQL 16
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: hajibot_test
+          DB_USERNAME: haji
+          DB_PASSWORD: haji_ci_password
+        run: |
+          php artisan migrate --force --no-interaction
+          ./vendor/bin/phpunit
+
+  frontend:
+    name: Frontend Assets (Vite Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hajibot
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, zip, gd
+          coverage: none
+      - name: Install Composer dependencies (Tailwind pagination views)
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --no-scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: hajibot/package-lock.json
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Build production bundle
+        run: npm run build

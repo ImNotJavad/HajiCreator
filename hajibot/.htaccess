@@ -1,0 +1,28 @@
+# توصیه اکید: DocumentRoot وب‌سرور (Apache/Nginx) باید به پوشه public/ اشاره کند.
+# این فایل صرفا لایه حفاظتی اضافه برای میزبانی‌های اشتراکی است که ممکن است روت پروژه را سرو کنند.
+
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+
+<FilesMatch "^\.(env|git|htaccess)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # مسدودسازی مستقیم دایرکتوری‌ها و فایل‌های حساس اپلیکیشن
+    RewriteRule ^(app|bootstrap|config|database|docs|resources|routes|storage|tests|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js)$ - [F,L,NC]
+
+    # هدایت سایر درخواست‌ها به نقطه ورود استاندارد public/ در صورت نبود تنظیم DocumentRoot
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

@@ -1,0 +1,16 @@
+*.tar.gz
+*.log
+engine/target/
+*.sqlite-shm
+*.sqlite-wal
+.DS_Store
+Thumbs.db
+hajibot/.env
+hajibot/.env.*
+!hajibot/.env.example
+!hajibot/.env.production.example
+hajibot/database/*.sqlite
+hajibot/public/build/
+hajibot/vendor/
+hajibot/node_modules/
+hajibot/storage/app/backups/

@@ -1,0 +1,28 @@
+# Docker Compose override for PostgreSQL 16 (disables the default MySQL service cleanly).
+# Usage:
+#   docker compose --env-file hajibot/.env -f deploy/docker-compose.yml -f deploy/docker-compose.postgres.yml up -d --build
+
+services:
+  mysql:
+    profiles: ["disabled"]
+
+  postgres:
+    profiles: !reset []
+
+  haji-engine:
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+
+  haji-web:
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+
+  haji-scheduler:
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"

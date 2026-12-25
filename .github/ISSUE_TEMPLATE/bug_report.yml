@@ -1,0 +1,53 @@
+name: Bug Report
+description: Report a reproducible bug in HajiCreator (Rust engine, Laravel panel, or Docker deploy).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Rust Engine (engine/)
+        - Laravel Web Panel & Studio (hajibot/)
+        - Frontend / Blade UI
+        - Docker / Deployment (deploy/)
+        - Database Migration / Multi-DB
+    validations:
+      required: true
+
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database Engine
+      options:
+        - MySQL 8.4
+        - PostgreSQL 16
+        - SQLite
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: Clear summary of what happened vs. what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Configure ...
+        2. Send /start or click ...
+        3. Observe error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (scrub tokens and secrets!)
+      render: text

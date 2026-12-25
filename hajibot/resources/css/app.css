@@ -1,0 +1,161 @@
+@import 'tailwindcss';
+
+/* Slim WOFF2-only font faces (avoids bundling 29+ unused weights/subsets/legacy .woff files) */
+@font-face {
+    font-family: 'Vazirmatn FD';
+    src: url('vazirmatn/misc/Farsi-Digits/fonts/webfonts/Vazirmatn-FD-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn FD';
+    src: url('vazirmatn/misc/Farsi-Digits/fonts/webfonts/Vazirmatn-FD-Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn FD';
+    src: url('vazirmatn/misc/Farsi-Digits/fonts/webfonts/Vazirmatn-FD-SemiBold.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn FD';
+    src: url('vazirmatn/misc/Farsi-Digits/fonts/webfonts/Vazirmatn-FD-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn FD';
+    src: url('vazirmatn/misc/Farsi-Digits/fonts/webfonts/Vazirmatn-FD-ExtraBold.woff2') format('woff2');
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Noto Naskh Arabic';
+    src: url('@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+    font-family: 'Noto Naskh Arabic';
+    src: url('@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-700-normal.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../../resources/views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Vazirmatn FD', ui-sans-serif, system-ui, sans-serif;
+    --font-naskh: 'B Nazanin', 'BNazanin', 'Noto Naskh Arabic', 'Vazirmatn FD', serif;
+}
+
+@layer base {
+    html {
+        direction: rtl;
+        font-family: var(--font-sans);
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    html[data-font='naskh'] {
+        font-family: var(--font-naskh);
+    }
+
+    html[data-font='naskh'] body {
+        line-height: 1.72;
+    }
+
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    input[type='checkbox']:not(:disabled),
+    input[type='radio']:not(:disabled) {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled {
+        cursor: not-allowed;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .hb-surface {
+        @apply rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-white/[0.08] dark:bg-[#0F172A]/95 dark:shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_14px_34px_-16px_rgba(0,0,0,0.75)];
+    }
+
+    .hb-subsurface {
+        @apply rounded-xl border border-slate-200/80 bg-slate-50/90 dark:border-white/[0.06] dark:bg-[#090F1D];
+    }
+
+    .hb-input {
+        @apply w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 dark:border-white/10 dark:bg-[#080D1A] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400/70 dark:focus:bg-[#0B1222];
+    }
+
+    .hb-btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40;
+    }
+
+    .hb-btn-emerald {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40;
+    }
+
+    .hb-btn-ghost {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.09];
+    }
+
+    .hb-table-wrap {
+        @apply overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-white/[0.08] dark:bg-[#0F172A]/95 dark:shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_14px_34px_-16px_rgba(0,0,0,0.75)];
+    }
+
+    .hb-thead {
+        @apply bg-slate-50 text-xs text-slate-500 border-b border-slate-200 dark:bg-[#090F1D] dark:text-slate-400 dark:border-white/[0.08];
+    }
+
+    .hb-tbody {
+        @apply divide-y divide-slate-100 dark:divide-white/[0.06];
+    }
+}
+
+.hb-obsidian-backdrop {
+    background-image:
+        radial-gradient(60% 45% at 85% 0%, rgba(79, 70, 229, 0.14), transparent 70%),
+        radial-gradient(50% 40% at 15% 0%, rgba(16, 185, 129, 0.09), transparent 70%);
+}
+
+.tg-chat-wallpaper {
+    background-color: #e7eef6;
+    background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+    background-size: 18px 18px;
+}
+
+.dark .tg-chat-wallpaper {
+    background-color: #0b1420;
+    background-image:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.06), transparent 45%),
+        radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    background-size: 100% 100%, 20px 20px;
+}

@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+FROM rust:1-slim-bookworm AS builder
+
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY engine/Cargo.toml engine/Cargo.lock* ./
+COPY engine/crates ./crates
+
+RUN cargo build --release --locked --bin haji-engine
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=builder /build/target/release/haji-engine /usr/local/bin/haji-engine
+
+# Share UID/GID 33 (www-data) with haji-web so shared_storage uploads need no world-readable permissions
+USER www-data
+EXPOSE 8088
+ENV RUST_LOG=info,sqlx=warn
+ENV LOG_FORMAT=json
+ENV ENGINE_BIND=0.0.0.0:8088
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=5 \
+    CMD ["curl", "-fsS", "http://127.0.0.1:8088/health/live"]
+
+ENTRYPOINT ["/usr/local/bin/haji-engine"]
+CMD ["serve"]
